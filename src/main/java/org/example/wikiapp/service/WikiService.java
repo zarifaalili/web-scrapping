@@ -13,30 +13,45 @@ import java.nio.charset.StandardCharsets;
 @Service
 public class WikiService {
 
-    public String getArticleSummary(String topic) throws Exception {
-        String formatted = URLEncoder.encode(topic, StandardCharsets.UTF_8);
+    public record WikiData(String summary, String imageUrl) {}
 
-        String url = "https://en.wikipedia.org/w/api.php?action=query&prop=extracts&exintro&redirects=1&titles="
-                + formatted + "&format=json";
+    public WikiData getArticleData(String topic) throws Exception {
+        String title = URLEncoder.encode(topic, StandardCharsets.UTF_8);
+
+        // prop=extracts%7Cpageimages  (| encode olunub)
+        String url =
+                "https://en.wikipedia.org/w/api.php" +
+                        "?action=query" +
+                        "&format=json" +
+                        "&redirects=1" +
+                        "&titles=" + title +
+                        "&prop=extracts%7Cpageimages" +
+                        "&exintro=1" +
+                        "&explaintext=1" +
+                        "&piprop=thumbnail" +
+                        "&pithumbsize=500";
 
         HttpClient client = HttpClient.newHttpClient();
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(url))
-                .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
+                .header("User-Agent", "WikiApp/1.0")
                 .GET()
                 .build();
 
         HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
 
-        System.out.println(response.body());
-
         JSONObject json = new JSONObject(response.body());
         JSONObject pages = json.getJSONObject("query").getJSONObject("pages");
         String firstKey = pages.keys().next();
+        JSONObject page = pages.getJSONObject(firstKey);
 
-        String htmlExtract = pages.getJSONObject(firstKey).optString("extract", "Məqalə tapılmadı.");
-        String textOnly = org.jsoup.Jsoup.parse(htmlExtract).text();
-        return textOnly;
+        String summary = page.optString("extract", "Məqalə tapılmadı.");
+        String imageUrl = null;
 
+        if (page.has("thumbnail")) {
+            imageUrl = page.getJSONObject("thumbnail").optString("source", null);
+        }
+
+        return new WikiData(summary, imageUrl);
     }
 }

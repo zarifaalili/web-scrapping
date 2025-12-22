@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="az">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WikiApp — Sadə UI</title>
+
+    <style>
+        body { font-family: system-ui, Arial; margin:0; background:#0b1220; }
+
+        /* 1) Arxa fon layer (UI-nın altında) */
+        #bg{
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            background:
+                    radial-gradient(900px 600px at 70% 20%, rgba(255,255,255,.08), transparent 60%),
+                    radial-gradient(700px 500px at 20% 70%, rgba(59,130,246,.10), transparent 60%),
+                    #0b1220;
+        }
+
+        /* 2) Şəkillər layer (UI-nın üstündə) — IMPORTANT: background YOX! */
+        #spritesLayer{
+            position: fixed;
+            inset: 0;
+            z-index: 50;          /* UI-dan böyük olsun */
+            pointer-events: none; /* UI klikləri işləsin */
+            overflow: hidden;
+            background: transparent; /* ✅ UI-nı örtməsin */
+        }
+
+        .spriteWrap{ position:absolute; will-change: transform; }
+        .sprite{
+            width: 96px;
+            height: 96px;
+            border-radius: 14px;
+            object-fit: cover;
+            box-shadow: 0 10px 26px rgba(0,0,0,.35);
+            border: 1px solid rgba(255,255,255,.14);
+            display:block;
+            background: rgba(255,255,255,.06);
+            user-select:none;
+            pointer-events:none;
+        }
+        .tagBubble{
+            position:absolute;
+            left: 8px;
+            top: -10px;
+            background: rgba(255,255,255,.92);
+            color:#111827;
+            border-radius: 999px;
+            padding: 4px 8px;
+            font-size: 11px;
+            border: 1px solid rgba(0,0,0,.08);
+            box-shadow: 0 8px 18px rgba(0,0,0,.18);
+            pointer-events:none;
+        }
+
+        /* 3) UI layer (kart) */
+        .ui{
+            position: relative;
+            z-index: 10; /* bg=0, ui=10, sprites=50 */
+            min-height: 100vh;
+            display:flex;
+            justify-content:center;
+            align-items:flex-start;
+            padding: 32px 16px;
+        }
+
+        .wrap { width: min(920px, 100%); }
+        .card {
+            background: rgba(255,255,255,.96);
+            border:1px solid #e6e8ef;
+            border-radius:14px;
+            box-shadow:0 10px 28px rgba(0,0,0,.20);
+            backdrop-filter: blur(6px);
+        }
+        .head { padding: 18px 18px 0 18px; }
+        h1 { font-size: 20px; margin:0 0 8px 0; color:#111827; }
+        .sub { margin:0 0 16px 0; color:#6b7280; font-size: 13px; }
+
+        .row { display:flex; gap:10px; padding: 0 18px 18px 18px; }
+        input { flex:1; padding: 12px 12px; border-radius:10px; border:1px solid #d1d5db; outline:none; }
+        input:focus { border-color:#94a3b8; }
+        button { padding: 12px 14px; border-radius:10px; border:0; cursor:pointer; background:#111827; color:white; }
+        button:disabled { opacity:.6; cursor:not-allowed; }
+
+        .content { padding: 0 18px 18px 18px; display:grid; gap:12px; }
+        .box { border:1px solid #e6e8ef; border-radius:12px; padding:12px; background:#fbfbfe; }
+        .label { color:#6b7280; font-size:12px; margin-bottom:6px; }
+        .pill { display:inline-block; padding:6px 10px; border-radius:999px; background:#eef2ff; border:1px solid #e0e7ff; margin:4px 6px 0 0; font-size:12px; }
+        pre { white-space: pre-wrap; word-break: break-word; margin:0; color:#111827; }
+        .err { color:#b91c1c; background:#fff1f2; border-color:#ffe4e6; }
+    </style>
+</head>
+
+<body>
+<div id="bg"></div>
+<div id="spritesLayer"></div>
+
+<div class="ui">
+    <div class="wrap">
+        <div class="card">
+            <div class="head">
+                <h1>WikiApp — Sadə UI</h1>
+                <p class="sub">Backend: <b id="backendLabel"></b></p>
+            </div>
+
+            <div class="row">
+                <input id="q" placeholder="Məs: cat, tree, mountain..." />
+                <button id="btn">Axtar</button>
+            </div>
+
+            <div class="content">
+                <div id="status" class="box" style="display:none;"></div>
+
+                <div class="box">
+                    <div class="label">Prediction</div>
+                    <pre id="pred">—</pre>
+                </div>
+
+                <div class="box">
+                    <div class="label">Summary</div>
+                    <pre id="sum">—</pre>
+                </div>
+
+                <div class="box">
+                    <div class="label">Keywords</div>
+                    <div id="keys">—</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const q = document.getElementById('q');
+    const btn = document.getElementById('btn');
+    const pred = document.getElementById('pred');
+    const sum = document.getElementById('sum');
+    const keys = document.getElementById('keys');
+    const statusBox = document.getElementById('status');
+    const spritesLayer = document.getElementById('spritesLayer');
+
+    // ✅ Backend portun 8885-dir
+    const BACKEND_URL = "http://localhost:8885";
+    document.getElementById("backendLabel").textContent = `${BACKEND_URL}/wiki?query=...`;
+
+    function setStatus(msg, isError=false){
+        statusBox.style.display = 'block';
+        statusBox.className = 'box' + (isError ? ' err' : '');
+        statusBox.textContent = msg;
+    }
+    function clearStatus(){
+        statusBox.style.display = 'none';
+        statusBox.textContent = '';
+    }
+
+    // ====== FULLSCREEN hərəkətli şəkillər (UI-nın üstündə) ======
+    const sprites = []; // {el, x,y,vx,vy,size}
+    let animStarted = false;
+
+    function rand(min, max){ return Math.random() * (max - min) + min; }
+    function screenSize(){ return { W: window.innerWidth, H: window.innerHeight }; }
+
+    function addMovingImage(query, imageUrl){
+        const fallback = `https://source.unsplash.com/160x160/?${encodeURIComponent(query)}`;
+        const url = imageUrl || fallback;
+
+        const wrap = document.createElement('div');
+        wrap.className = 'spriteWrap';
+
+        const img = document.createElement('img');
+        img.className = 'sprite';
+        img.alt = query;
+        img.onerror = () => { img.onerror = null; img.src = fallback; };
+        img.src = url;
+
+        const tag = document.createElement('div');
+        tag.className = 'tagBubble';
+        tag.textContent = query;
+
+        wrap.appendChild(img);
+        wrap.appendChild(tag);
+        spritesLayer.appendChild(wrap);
+
+        const { W, H } = screenSize();
+        const size = 96;
+
+        const x = rand(0, Math.max(1, W - size));
+        const y = rand(0, Math.max(1, H - size));
+
+        const vx = rand(1.0, 2.8) * (Math.random() < 0.5 ? -1 : 1);
+        const vy = rand(1.0, 2.8) * (Math.random() < 0.5 ? -1 : 1);
+
+        const s = { el: wrap, x, y, vx, vy, size };
+        sprites.push(s);
+
+        wrap.style.transform = `translate(${x}px, ${y}px)`;
+
+        if(!animStarted){
+            animStarted = true;
+            requestAnimationFrame(tick);
+        }
+    }
+
+    function tick(){
+        const { W, H } = screenSize();
+
+        for(const s of sprites){
+            s.x += s.vx;
+            s.y += s.vy;
+
+            if(s.x <= 0){ s.x = 0; s.vx *= -1; }
+            if(s.y <= 0){ s.y = 0; s.vy *= -1; }
+            if(s.x + s.size >= W){ s.x = Math.max(0, W - s.size); s.vx *= -1; }
+            if(s.y + s.size >= H){ s.y = Math.max(0, H - s.size); s.vy *= -1; }
+
+            s.el.style.transform = `translate(${s.x}px, ${s.y}px)`;
+        }
+
+        requestAnimationFrame(tick);
+    }
+
+    // ====== Wiki sorğusu ======
+    async function search(){
+        const query = q.value.trim();
+        if(!query) { setStatus("Axtarış üçün söz yaz.", true); return; }
+
+        clearStatus();
+        btn.disabled = true;
+        btn.textContent = "Gözlə...";
+
+        pred.textContent = "—";
+        sum.textContent = "—";
+        keys.textContent = "—";
+
+        try {
+            const res = await fetch(`${BACKEND_URL}/wiki?query=${encodeURIComponent(query)}`);
+            if(!res.ok) throw new Error(`HTTP ${res.status}`);
+
+            const data = await res.json();
+
+            pred.textContent = data?.prediction
+                ? `${data.prediction.label} (confidence: ${data.prediction.confidence})`
+                : "—";
+
+            sum.textContent = data?.summary ?? "—";
+
+            keys.innerHTML = "";
+            (data?.keywords ?? []).forEach(k => {
+                const span = document.createElement("span");
+                span.className = "pill";
+                span.textContent = k;
+                keys.appendChild(span);
+            });
+            if((data?.keywords ?? []).length === 0) keys.textContent = "—";
+
+            // ✅ hər axtarışda yeni şəkil əlavə et, köhnələr qalsın
+            addMovingImage(query, data?.imageUrl);
+
+        } catch (e){
+            setStatus(`Sorğu alınmadı. Backend işləyir? Xəta: ${e.message}`, true);
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "Axtar";
+        }
+    }
+
+    btn.addEventListener('click', search);
+    q.addEventListener('keydown', (e) => { if(e.key === 'Enter') search(); });
+</script>
+</body>
+</html>
