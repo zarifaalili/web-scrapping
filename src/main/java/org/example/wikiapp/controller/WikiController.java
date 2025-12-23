@@ -11,7 +11,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/wiki")
-@CrossOrigin(origins = "*") // UI-ni 63342-dən açsan da işləsin deyə
+@CrossOrigin(origins = "*")
 public class WikiController {
 
     private final WikiService wikiService;

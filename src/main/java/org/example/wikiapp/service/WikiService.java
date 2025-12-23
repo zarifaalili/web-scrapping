@@ -18,7 +18,6 @@ public class WikiService {
     public WikiData getArticleData(String topic) throws Exception {
         String title = URLEncoder.encode(topic, StandardCharsets.UTF_8);
 
-        // prop=extracts%7Cpageimages  (| encode olunub)
         String url =
                 "https://en.wikipedia.org/w/api.php" +
                         "?action=query" +

@@ -16,7 +16,5 @@ public class WikiResponse {
     private Prediction prediction;
     private String summary;
     private List<String> keywords;
-
-    // yeni
     private String imageUrl;
 }

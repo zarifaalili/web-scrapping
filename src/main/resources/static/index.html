@@ -8,7 +8,6 @@
     <style>
         body { font-family: system-ui, Arial; margin:0; background:#0b1220; }
 
-        /* 1) Arxa fon layer (UI-nın altında) */
         #bg{
             position: fixed;
             inset: 0;
@@ -19,14 +18,13 @@
                     #0b1220;
         }
 
-        /* 2) Şəkillər layer (UI-nın üstündə) — IMPORTANT: background YOX! */
         #spritesLayer{
             position: fixed;
             inset: 0;
-            z-index: 50;          /* UI-dan böyük olsun */
-            pointer-events: none; /* UI klikləri işləsin */
+            z-index: 50;
+            pointer-events: none;
             overflow: hidden;
-            background: transparent; /* ✅ UI-nı örtməsin */
+            background: transparent;
         }
 
         .spriteWrap{ position:absolute; will-change: transform; }
@@ -56,10 +54,9 @@
             pointer-events:none;
         }
 
-        /* 3) UI layer (kart) */
         .ui{
             position: relative;
-            z-index: 10; /* bg=0, ui=10, sprites=50 */
+            z-index: 10;
             min-height: 100vh;
             display:flex;
             justify-content:center;
@@ -142,7 +139,6 @@
     const statusBox = document.getElementById('status');
     const spritesLayer = document.getElementById('spritesLayer');
 
-    // ✅ Backend portun 8885-dir
     const BACKEND_URL = "http://localhost:8885";
     document.getElementById("backendLabel").textContent = `${BACKEND_URL}/wiki?query=...`;
 
@@ -156,7 +152,6 @@
         statusBox.textContent = '';
     }
 
-    // ====== FULLSCREEN hərəkətli şəkillər (UI-nın üstündə) ======
     const sprites = []; // {el, x,y,vx,vy,size}
     let animStarted = false;
 
@@ -222,7 +217,6 @@
         requestAnimationFrame(tick);
     }
 
-    // ====== Wiki sorğusu ======
     async function search(){
         const query = q.value.trim();
         if(!query) { setStatus("Axtarış üçün söz yaz.", true); return; }
@@ -256,7 +250,6 @@
             });
             if((data?.keywords ?? []).length === 0) keys.textContent = "—";
 
-            // ✅ hər axtarışda yeni şəkil əlavə et, köhnələr qalsın
             addMovingImage(query, data?.imageUrl);
 
         } catch (e){
